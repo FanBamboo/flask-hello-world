@@ -48,52 +48,110 @@ waterMesh.rotation.x = -Math.PI / 2;
 waterMesh.position.y = -0.01;
 scene.add(waterMesh);
 
-// ================= 2. 精致工程坐标系构建 (Z-up) =================
+// ================= 2. 工业级防遮挡立体坐标系构建 (Z-up) =================
 function createAxisLabel(text, colorHex) {
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 64;
+    canvas.width = 160;
+    canvas.height = 80;
     const ctx = canvas.getContext('2d');
-    ctx.font = 'bold 38px "Segoe UI", Arial, sans-serif';
+
+    // 绘制半透明高对比度圆角胶囊底板，防止在深色船体或浅色背景下看不清
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.strokeStyle = colorHex;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 132, 52, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // 绘制加粗文字
+    ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
     ctx.fillStyle = colorHex;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 64, 32);
+    ctx.fillText(text, 80, 41);
 
     const texture = new THREE.CanvasTexture(canvas);
-    const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+    const spriteMat = new THREE.SpriteMaterial({
+        map: texture,
+        depthTest: false,   // 穿透一切物体，永不被遮挡
+        depthWrite: false
+    });
     const sprite = new THREE.Sprite(spriteMat);
-    sprite.scale.set(0.65, 0.325, 1);
+    sprite.scale.set(0.72, 0.36, 1);
+    sprite.renderOrder = 1000; // 最顶层渲染
     return sprite;
 }
 
-function createEngineeringAxes(length, prefix) {
+// 使用实体圆柱+圆锥构建高可见度立体坐标轴（支持穿透遮挡）
+function createThickAxisArrow(dirVec, length, colorHex, radius = 0.024) {
+    const arrowGroup = new THREE.Group();
+    const headLen = Math.min(0.26, length * 0.24);
+    const headRadius = radius * 2.5;
+    const shaftLen = length - headLen;
+
+    const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        depthTest: false,   // 关键：穿透船体与作动器显示
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.92
+    });
+
+    // 轴杆（圆柱）
+    const shaftGeo = new THREE.CylinderGeometry(radius, radius, shaftLen, 16);
+    shaftGeo.translate(0, shaftLen / 2, 0);
+    const shaftMesh = new THREE.Mesh(shaftGeo, mat);
+    shaftMesh.renderOrder = 999;
+
+    // 箭头（圆锥）
+    const headGeo = new THREE.ConeGeometry(headRadius, headLen, 20);
+    headGeo.translate(0, shaftLen + headLen / 2, 0);
+    const headMesh = new THREE.Mesh(headGeo, mat);
+    headMesh.renderOrder = 999;
+
+    arrowGroup.add(shaftMesh, headMesh);
+
+    // 将默认 +Y 朝向旋转至目标方向 dirVec
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirVec.clone().normalize());
+    arrowGroup.quaternion.copy(quat);
+
+    return arrowGroup;
+}
+
+function createEngineeringAxes(length, prefix, radius = 0.024) {
     const group = new THREE.Group();
-    const headLen = Math.min(0.22, length * 0.22);
-    const headWidth = headLen * 0.55;
 
-    // 工程 X -> Three.js X (船艏方向)
-    const arrowX = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), length, 0xef4444, headLen, headWidth);
-    const labelX = createAxisLabel(`X${prefix}`, '#ef4444');
-    labelX.position.set(length + 0.22, 0, 0);
+    // 原点小球（方便精确定位坐标系原点位置）
+    const originDot = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 1.8, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false, depthWrite: false })
+    );
+    originDot.renderOrder = 999;
+    group.add(originDot);
 
-    // 工程 Y -> Three.js -Z (左舷方向)
-    const arrowY = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 0), length, 0x22c55e, headLen, headWidth);
-    const labelY = createAxisLabel(`Y${prefix}`, '#22c55e');
-    labelY.position.set(0, 0, -(length + 0.22));
+    // 工程 X -> Three.js X (前向，红)
+    const arrowX = createThickAxisArrow(new THREE.Vector3(1, 0, 0), length, 0xdc2626, radius);
+    const labelX = createAxisLabel(`X${prefix}`, '#dc2626');
+    labelX.position.set(length + 0.28, 0, 0);
 
-    // 工程 Z -> Three.js Y (垂直向上)
-    const arrowZ = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), length, 0x3b82f6, headLen, headWidth);
-    const labelZ = createAxisLabel(`Z${prefix}`, '#3b82f6');
-    labelZ.position.set(0, length + 0.22, 0);
+    // 工程 Y -> Three.js -Z (左舷，绿)
+    const arrowY = createThickAxisArrow(new THREE.Vector3(0, 0, -1), length, 0x16a34a, radius);
+    const labelY = createAxisLabel(`Y${prefix}`, '#16a34a');
+    labelY.position.set(0, 0, -(length + 0.28));
+
+    // 工程 Z -> Three.js Y (天向，蓝)
+    const arrowZ = createThickAxisArrow(new THREE.Vector3(0, 1, 0), length, 0x2563eb, radius);
+    const labelZ = createAxisLabel(`Z${prefix}`, '#2563eb');
+    labelZ.position.set(0, length + 0.28, 0);
 
     group.add(arrowX, labelX, arrowY, labelY, arrowZ, labelZ);
     return group;
 }
 
-// 世界坐标系 {W} 放在水线处（稍微偏左舷一点避免与船体中心重合，更易观察）
-const worldAxes = createEngineeringAxes(1.35, '_W');
-worldAxes.position.set(0, 0.02, 0);
+// 世界惯性坐标系 {W}：放置在船体左舷外侧水线处（不与船身内部重合，空间关系一目了然）
+const worldAxes = createEngineeringAxes(1.5, '_W', 0.026);
+worldAxes.position.set(-2.6, 0.02, 2.2);
 scene.add(worldAxes);
 
 // ================= 3. 构建高精度海工船 (PSV) 模型 =================
