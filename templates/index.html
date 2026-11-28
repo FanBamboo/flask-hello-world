@@ -4,13 +4,11 @@
     <meta charset="UTF-8">
     <title>船载 Stewart 平台 6-DOF 运动学与坐标系可视化</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <!-- 引入 Three.js 及鼠标轨道控制器 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
     <div class="app-container">
-        <!-- 左侧参数控制面板 -->
         <aside class="control-panel">
             <h2>🚢 船载 Stewart 可视化台</h2>
             <p class="hint">左键旋转 | 右键平移 | 滚轮缩放</p>
@@ -19,11 +17,11 @@
             <div class="panel-group">
                 <h3>1. 船体尺度与坐标系显示</h3>
                 <label>船体整体缩放: <span id="val-shipScale">1.0</span>x
-                    <input type="range" id="shipScale" min="0.4" max="2.5" step="0.1" value="1.0">
+                    <input type="range" id="shipScale" min="0.5" max="2.5" step="0.1" value="1.0">
                 </label>
                 <div class="checkbox-row">
-                    <label><input type="checkbox" id="showWorldAxis" checked> 世界坐标系 {W}</label>
-                    <label><input type="checkbox" id="showShipAxis" checked> 船体/下平台 {B}</label>
+                    <label><input type="checkbox" id="showWorldAxis" checked> 世界系 {W}</label>
+                    <label><input type="checkbox" id="showShipAxis" checked> 船体系 {B}</label>
                     <label><input type="checkbox" id="showTopAxis" checked> 动平台 {P}</label>
                 </div>
                 <div class="checkbox-row">
@@ -34,22 +32,22 @@
             <!-- 2. 船舶六自由度波浪激励 -->
             <div class="panel-group">
                 <h3>2. 船舶六自由度激励 (Base)</h3>
-                <label>横摇 Roll ($\phi$): <span id="val-roll">0</span>°
+                <label>横摇 Roll (φ): <span id="val-roll">0</span>°
                     <input type="range" id="roll" min="-25" max="25" step="0.5" value="0">
                 </label>
-                <label>纵摇 Pitch ($\theta$): <span id="val-pitch">0</span>°
+                <label>纵摇 Pitch (θ): <span id="val-pitch">0</span>°
                     <input type="range" id="pitch" min="-25" max="25" step="0.5" value="0">
                 </label>
-                <label>艏摇 Yaw ($\psi$): <span id="val-yaw">0</span>°
+                <label>艏摇 Yaw (ψ): <span id="val-yaw">0</span>°
                     <input type="range" id="yaw" min="-45" max="45" step="1" value="0">
                 </label>
-                <label>纵荡 Surge ($x$): <span id="val-surge">0</span> m
+                <label>纵荡 Surge (x): <span id="val-surge">0</span> m
                     <input type="range" id="surge" min="-1.5" max="1.5" step="0.05" value="0">
                 </label>
-                <label>横荡 Sway ($y$): <span id="val-sway">0</span> m
+                <label>横荡 Sway (y): <span id="val-sway">0</span> m
                     <input type="range" id="sway" min="-1.5" max="1.5" step="0.05" value="0">
                 </label>
-                <label>垂荡 Heave ($z$): <span id="val-heave">0</span> m
+                <label>垂荡 Heave (z): <span id="val-heave">0</span> m
                     <input type="range" id="heave" min="-1.0" max="1.0" step="0.05" value="0">
                 </label>
             </div>
@@ -83,15 +81,13 @@
 
             <!-- 实时支腿长度监控 -->
             <div class="panel-group leg-monitor">
-                <h3>六缸实时伸缩量 ($\Delta L_i$)</h3>
+                <h3>六缸实时伸缩量 (ΔLᵢ)</h3>
                 <div id="leg-lengths"></div>
             </div>
         </aside>
 
-        <!-- 右侧 3D 视口与框选叠加层 -->
         <main class="viewport-wrapper" id="viewport-wrapper">
             <div id="canvas-container"></div>
-            <!-- 框选截图提示条与选框 -->
             <div id="crop-banner" class="crop-banner hidden">
                 请按住鼠标左键在画面上拖拽框选要导出的区域（按 ESC 取消）
             </div>
