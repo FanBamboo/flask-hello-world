@@ -524,4 +524,63 @@ window.addEventListener('keydown', e => {
 viewportWrapper.addEventListener('mousedown', e => {
     if (!isCropping) return;
     const rect = viewportWrapper.getBoundingClientRect();
-    startX = e.clientX
+    startX = e.clientX - rect.left;
+    startY = e.clientY - rect.top;
+    isDragging = true;
+
+    selectionBox.style.left = `${startX}px`;
+    selectionBox.style.top = `${startY}px`;
+    selectionBox.style.width = '0px';
+    selectionBox.style.height = '0px';
+    selectionBox.classList.remove('hidden');
+});
+
+viewportWrapper.addEventListener('mousemove', e => {
+    if (!isCropping || !isDragging) return;
+    const rect = viewportWrapper.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+    const curY = Math.max(0, Math.min(e.clientY - rect.top, rect.height));
+
+    const left = Math.min(startX, curX);
+    const top = Math.min(startY, curY);
+    const w = Math.abs(curX - startX);
+    const h = Math.abs(curY - startY);
+
+    selectionBox.style.left = `${left}px`;
+    selectionBox.style.top = `${top}px`;
+    selectionBox.style.width = `${w}px`;
+    selectionBox.style.height = `${h}px`;
+});
+
+viewportWrapper.addEventListener('mouseup', () => {
+    if (!isCropping || !isDragging) return;
+    const cropRect = {
+        x: parseFloat(selectionBox.style.left),
+        y: parseFloat(selectionBox.style.top),
+        w: parseFloat(selectionBox.style.width),
+        h: parseFloat(selectionBox.style.height)
+    };
+    exitCropMode();
+    if (cropRect.w > 10 && cropRect.h > 10) {
+        exportHighResImage(cropRect);
+    }
+});
+
+// ================= 7. 主渲染循环与窗口自适应 =================
+window.addEventListener('resize', () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+});
+
+let lastTime = performance.now();
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    updateKinematics(dt);
+    controls.update();
+    renderer.render(scene, camera);
+}
+animate(performance.now());
